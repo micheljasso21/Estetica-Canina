@@ -280,7 +280,7 @@ function renderAgenda() {
                         ${
                             cleanPhone
                                 ? `<a href="https://wa.me/52${cleanPhone}?text=${encodeURIComponent(
-                                      `Hola ${mascota.nombre_dueno}, te recordamos la cita de ${mascota.nombre_perro} en PinkPaws el ${formatFechaBonita(cita.fecha)} a las ${horaCorta} hrs 🐾✨`
+                                      `Hola ${mascota.nombre_dueno}, te recordamos la cita de ${mascota.nombre_perro} el ${formatFechaBonita(cita.fecha)} a las ${horaCorta} hrs 🐾✨`
                                   )}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold">
                                     <i class="bi bi-whatsapp"></i>
                                    </a>`
