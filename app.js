@@ -1,4 +1,4 @@
-﻿import { db } from './db.js';
+import { db } from './db.js';
 import { gcal } from './calendar.js';
 
 function escapeHTML(str) {
@@ -13,6 +13,31 @@ function escapeHTML(str) {
 
 function normalizeText(str) {
     return String(str || '').trim().replace(/\s+/g, ' ');
+}
+
+function normalizeMexicoPhone(rawPhone) {
+    const digits = String(rawPhone || '').replace(/\D/g, '');
+    if (!digits) return '';
+
+    // Si trae prefijo de México (+521XXXXXXXXXX de 13 dígitos o +52XXXXXXXXXX de 12 dígitos), dejamos los 10 dígitos locales
+    if (digits.length === 13 && digits.startsWith('521')) {
+        return digits.slice(3);
+    }
+    if (digits.length === 12 && digits.startsWith('52')) {
+        return digits.slice(2);
+    }
+    if (digits.length > 10 && (digits.startsWith('521') || digits.startsWith('52'))) {
+        return digits.slice(-10);
+    }
+    return digits;
+}
+
+function buildWhatsAppUrl(rawPhone, text = '') {
+    const localDigits = normalizeMexicoPhone(rawPhone);
+    if (!localDigits) return '';
+    const fullNumber = localDigits.length === 10 ? `52${localDigits}` : localDigits;
+    const query = text ? `?text=${encodeURIComponent(text)}` : '';
+    return `https://wa.me/${fullNumber}${query}`;
 }
 
 function generateUUID() {
@@ -58,6 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initAgendaControls();
     initCitaForm();
     initMascotaForm();
+    initContactPicker();
     initReactiveListeners();
 
     renderSelectMascotas();
@@ -215,8 +241,13 @@ function renderAgenda() {
             const tamano = mascota ? escapeHTML(mascota.tamano) : '';
             const dueno = mascota ? escapeHTML(mascota.nombre_dueno) : '';
             const telefono = mascota ? escapeHTML(mascota.telefono_dueno) : '';
-            const cleanPhone = telefono.replace(/\D/g, '');
             const horaCorta = escapeHTML(cita.hora.slice(0, 5));
+            const waUrl = mascota
+                ? buildWhatsAppUrl(
+                      mascota.telefono_dueno,
+                      `Hola ${mascota.nombre_dueno}, te recordamos la cita de ${mascota.nombre_perro} en PinkPaws el ${formatFechaBonita(cita.fecha)} a las ${horaCorta} hrs 🐾✨`
+                  )
+                : '';
 
             const cardClass =
                 cita.estado === 'Completada'
@@ -278,10 +309,8 @@ function renderAgenda() {
                                 : `<span class="badge rounded-pill text-bg-success px-3 py-2">✅ Completada</span>`
                         }
                         ${
-                            cleanPhone
-                                ? `<a href="https://wa.me/52${cleanPhone}?text=${encodeURIComponent(
-                                      `Hola ${mascota.nombre_dueno}, te recordamos la cita de ${mascota.nombre_perro} el ${formatFechaBonita(cita.fecha)} a las ${horaCorta} hrs 🐾✨`
-                                  )}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold">
+                            waUrl
+                                ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success rounded-pill px-3 fw-bold">
                                     <i class="bi bi-whatsapp"></i>
                                    </a>`
                                 : ''
@@ -484,6 +513,44 @@ function updatePreviewMascotaEnCita() {
     `;
 }
 
+function initContactPicker() {
+    const btn = document.getElementById('btn-elegir-contacto');
+    if (!btn) return;
+
+    const isSupported = 'contacts' in navigator && 'ContactsManager' in window;
+    if (!isSupported) return;
+
+    btn.classList.remove('d-none');
+
+    btn.addEventListener('click', async () => {
+        try {
+            const contacts = await navigator.contacts.select(['name', 'tel'], {
+                multiple: false
+            });
+
+            if (!contacts || contacts.length === 0) return;
+
+            const contact = contacts[0];
+            const rawName = Array.isArray(contact.name) ? contact.name[0] : '';
+            const rawTel = Array.isArray(contact.tel) ? contact.tel[0] : '';
+
+            const cleanName = normalizeText(rawName);
+            const cleanTel = normalizeMexicoPhone(rawTel);
+
+            if (cleanName) {
+                document.getElementById('dueno-nombre').value = cleanName;
+            }
+            if (cleanTel) {
+                document.getElementById('dueno-telefono').value = cleanTel;
+            }
+        } catch (err) {
+            if (err?.name !== 'AbortError') {
+                console.warn('No se pudo leer el contacto:', err);
+            }
+        }
+    });
+}
+
 function initMascotaForm() {
     const modalEl = document.getElementById('modalMascota');
     modalMascotaInstance = new bootstrap.Modal(modalEl);
@@ -512,7 +579,7 @@ function initMascotaForm() {
         const comportamiento = Number(document.getElementById('mascota-comportamiento').value);
         const observacionesPerro = normalizeText(document.getElementById('mascota-observaciones').value);
         const nombreDueno = normalizeText(document.getElementById('dueno-nombre').value);
-        const telefonoDueno = normalizeText(document.getElementById('dueno-telefono').value);
+        const telefonoDueno = normalizeMexicoPhone(document.getElementById('dueno-telefono').value);
 
         if (!nombrePerro || !nombreDueno) {
             alert('Por favor ingresa al menos el nombre del perrito y el nombre del dueño.');
@@ -602,7 +669,7 @@ function renderMascotas() {
 
     container.innerHTML = mascotas
         .map((m) => {
-            const cleanPhone = escapeHTML(m.telefono_dueno).replace(/\D/g, '');
+            const waUrl = buildWhatsAppUrl(m.telefono_dueno);
             return `
             <article class="pastel-card">
                 <div class="d-flex justify-content-between align-items-start gap-2">
@@ -624,8 +691,8 @@ function renderMascotas() {
                     <div>
                         <strong>📞 Teléfono:</strong> ${escapeHTML(m.telefono_dueno || 'Sin teléfono')}
                         ${
-                            cleanPhone
-                                ? `<a href="https://wa.me/52${cleanPhone}" target="_blank" rel="noopener" class="ms-2 text-success fw-bold text-decoration-none">
+                            waUrl
+                                ? `<a href="${waUrl}" target="_blank" rel="noopener" class="ms-2 text-success fw-bold text-decoration-none">
                                     <i class="bi bi-whatsapp"></i> WhatsApp
                                    </a>`
                                 : ''
