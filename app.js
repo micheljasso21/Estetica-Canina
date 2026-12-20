@@ -147,19 +147,28 @@ function initNavigation() {
 }
 
 async function copyToClipboard(text) {
-    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
-        await navigator.clipboard.writeText(text);
-        return;
+    if (navigator.clipboard && window.isSecureContext && typeof navigator.clipboard.writeText === 'function') {
+        try {
+            await navigator.clipboard.writeText(text);
+            return true;
+        } catch {
+            // Caer al respaldo clásico
+        }
     }
     const helper = document.createElement('textarea');
     helper.value = text;
-    helper.setAttribute('readonly', '');
     helper.style.position = 'fixed';
-    helper.style.opacity = '0';
+    helper.style.top = '12px';
+    helper.style.left = '12px';
+    helper.style.width = '1px';
+    helper.style.height = '1px';
     document.body.appendChild(helper);
+    helper.focus();
     helper.select();
-    document.execCommand('copy');
+    helper.setSelectionRange(0, text.length);
+    const ok = document.execCommand('copy');
     document.body.removeChild(helper);
+    return ok;
 }
 
 function initLocationCopyButtons() {
@@ -181,8 +190,8 @@ function initLocationCopyButtons() {
     btnDireccion?.addEventListener('click', async () => {
         const payload = `${CVAC_INFO.direccion}\n${CVAC_INFO.mapsUrl}`;
         try {
-            await copyToClipboard(payload);
-            showFeedback('Dirección y enlace de Maps copiados.');
+            const ok = await copyToClipboard(payload);
+            showFeedback(ok ? 'Dirección y enlace de Maps copiados.' : 'No se pudo copiar automáticamente.');
         } catch (err) {
             console.warn('No se pudo copiar:', err);
             showFeedback('No se pudo copiar automáticamente.');
@@ -199,8 +208,8 @@ function initLocationCopyButtons() {
         ].join('\n');
 
         try {
-            await copyToClipboard(payload);
-            showFeedback('Datos completos de CVAC copiados.');
+            const ok = await copyToClipboard(payload);
+            showFeedback(ok ? 'Datos completos de CVAC copiados.' : 'No se pudo copiar automáticamente.');
         } catch (err) {
             console.warn('No se pudo copiar:', err);
             showFeedback('No se pudo copiar automáticamente.');
@@ -265,6 +274,7 @@ function initAgendaControls() {
     const filtroFecha = document.getElementById('filtro-fecha');
     const btnHoy = document.getElementById('btn-hoy');
     const toggleTodas = document.getElementById('toggle-ver-todas');
+    const toggleOcultarCompletadas = document.getElementById('toggle-ocultar-completadas');
 
     filtroFecha.value = getTodayISO();
 
@@ -282,6 +292,10 @@ function initAgendaControls() {
     toggleTodas.addEventListener('change', () => {
         renderAgenda();
     });
+
+    toggleOcultarCompletadas.addEventListener('change', () => {
+        renderAgenda();
+    });
 }
 
 function renderAgenda() {
@@ -289,13 +303,19 @@ function renderAgenda() {
     const resumen = document.getElementById('agenda-resumen');
     const filtroFecha = document.getElementById('filtro-fecha').value;
     const verTodas = document.getElementById('toggle-ver-todas').checked;
+    const ocultarCompletadas = document.getElementById('toggle-ocultar-completadas').checked;
 
     let citas = db.getCitas();
     if (!verTodas && filtroFecha) {
         citas = citas.filter((c) => c.fecha === filtroFecha);
     }
+    if (ocultarCompletadas) {
+        citas = citas.filter((c) => c.estado !== 'Completada');
+    }
 
-    resumen.textContent = `${citas.length} ${citas.length === 1 ? 'cita' : 'citas'} ${verTodas ? 'en total' : 'para esta fecha'}`;
+    const alcance = verTodas ? 'en total' : 'para esta fecha';
+    const sufijoFiltro = ocultarCompletadas ? ' (sin completadas)' : '';
+    resumen.textContent = `${citas.length} ${citas.length === 1 ? 'cita' : 'citas'} ${alcance}${sufijoFiltro}`;
 
     if (citas.length === 0) {
         container.innerHTML = `
@@ -348,8 +368,8 @@ function renderAgenda() {
             <article class="pastel-card ${cardClass}" data-cita-id="${escapeHTML(cita.id)}">
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <div class="d-flex align-items-center flex-wrap gap-1">
-                        <span class="time-badge">🕒 ${horaCorta}</span>
                         ${fechaEtiqueta ? `<span class="badge rounded-pill text-bg-light border px-2 py-1 text-capitalize">${fechaEtiqueta}</span>` : ''}
+                        <span class="time-badge">🕒 ${horaCorta}</span>
                     </div>
                     <div class="d-flex align-items-center gap-1 flex-wrap justify-content-end">
                         ${calIcon}
@@ -498,22 +518,4 @@ function initCitaForm() {
 
         const mascotaId = document.getElementById('cita-mascota').value;
         const fecha = document.getElementById('cita-fecha').value;
-        const hora = document.getElementById('cita-hora').value;
-        const servicio = normalizeText(document.getElementById('cita-servicio').value);
-        const duracionMin = Number(document.getElementById('cita-duracion').value) || 60;
-        const estado = document.getElementById('cita-estado').value;
-        const observaciones = normalizeText(document.getElementById('cita-observaciones').value);
-
-        if (!mascotaId || !fecha || !hora) {
-            alert('Por favor selecciona el perrito, la fecha y la hora de la cita.');
-            return;
-        }
-
-        const existingId = document.getElementById('cita-id').value;
-        const existingGoogleId = document.getElementById('cita-google-event-id').value || null;
-
-        let citaObj = {
-            id: existingId || generateUUID(),
-            mascota_id: mascotaId,
-            fecha,
-            hora: hora.length === 5 ? `${hora}:00` : h
+        const hora = document.getElemen
