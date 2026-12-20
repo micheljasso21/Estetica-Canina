@@ -51,60 +51,22 @@
                         </button>
                     </div>
                 </div>
-                <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top border-light">
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3 pt-2 border-top border-light">
                     <span id="agenda-resumen" class="fw-bold text-muted small">0 citas programadas</span>
-                    <div class="form-check form-switch m-0">
-                        <input class="form-check-input" type="checkbox" id="toggle-ver-todas">
-                        <label class="form-check-label small fw-bold" for="toggle-ver-todas">Ver todas</label>
+                    <div class="d-flex align-items-center flex-wrap gap-3">
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" id="toggle-ocultar-completadas">
+                            <label class="form-check-label small fw-bold" for="toggle-ocultar-completadas">Ocultar completadas</label>
+                        </div>
+                        <div class="form-check form-switch m-0">
+                            <input class="form-check-input" type="checkbox" id="toggle-ver-todas">
+                            <label class="form-check-label small fw-bold" for="toggle-ver-todas">Ver todas</label>
+                        </div>
                     </div>
                 </div>
             </div>
 
             <div id="lista-citas"></div>
-
-            <div class="pastel-card mt-4">
-                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-2">
-                    <div>
-                        <h2 class="h6 fw-bold mb-1" style="color: #AD1457;">
-                            <i class="bi bi-geo-alt-fill"></i> Ubicación · Estética Canina CVAC
-                        </h2>
-                        <p id="cvac-direccion-texto" class="small mb-0 text-dark">
-                            Calle Orión, Mz. 7, Lt. 24, Casa 2, Fraccionamiento Galaxia Cuautitlán, Cuautitlán, Estado de México
-                        </p>
-                        <div class="small text-muted mt-1">
-                            Atiende: Karla Cervantes · Tel: 5542785096
-                        </div>
-                    </div>
-                    <a
-                        href="https://maps.app.goo.gl/dGauptjSygtb5pU66"
-                        target="_blank"
-                        rel="noopener"
-                        class="btn btn-sm btn-pastel-outline py-1 px-3"
-                    >
-                        <i class="bi bi-box-arrow-up-right"></i> Maps
-                    </a>
-                </div>
-
-                <div class="ratio ratio-16x9 rounded-3 overflow-hidden border mb-3" style="border-color: var(--border-pastel) !important;">
-                    <iframe
-                        src="https://www.google.com/maps?q=Calle%20Orion%20Mz%207%20Lt%2024%20Casa%202%2C%20Fraccionamiento%20Galaxia%20Cuautitlan%2C%20Estado%20de%20Mexico&output=embed"
-                        title="Mapa de Estética Canina CVAC"
-                        loading="lazy"
-                        referrerpolicy="no-referrer-when-downgrade"
-                        allowfullscreen
-                    ></iframe>
-                </div>
-
-                <div class="d-flex flex-wrap gap-2">
-                    <button type="button" id="btn-copiar-direccion" class="btn btn-sm btn-pastel-outline flex-fill">
-                        <i class="bi bi-clipboard"></i> Copiar solo dirección
-                    </button>
-                    <button type="button" id="btn-copiar-datos-cvac" class="btn btn-sm btn-pink flex-fill">
-                        <i class="bi bi-clipboard-check"></i> Copiar datos completos
-                    </button>
-                </div>
-                <div id="copiar-feedback" class="small text-success fw-bold mt-2 d-none" role="status"></div>
-            </div>
         </section>
 
         <section id="view-nueva-cita" class="app-view d-none">
@@ -203,7 +165,54 @@
             <div id="lista-mascotas"></div>
         </section>
 
-        <footer class="text-center text-muted small mt-4 pt-3 pb-4" style="opacity: 0.72; letter-spacing: 0.02em;">
+        <section id="view-ubicacion" class="app-view d-none">
+            <div class="pastel-card">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+                    <div>
+                        <h2 class="h5 fw-bold mb-1" style="color: #AD1457;">
+                            <i class="bi bi-geo-alt-fill"></i> Estética Canina CVAC
+                        </h2>
+                        <p class="small mb-1 text-dark">
+                            Calle Orión, Mz. 7, Lt. 24, Casa 2, Fraccionamiento Galaxia Cuautitlán, Cuautitlán, Estado de México
+                        </p>
+                        <div class="small text-muted">
+                            Atiende: Karla Cervantes · Tel: 5542785096
+                        </div>
+                    </div>
+                    <a
+                        href="https://maps.app.goo.gl/dGauptjSygtb5pU66"
+                        target="_blank"
+                        rel="noopener"
+                        class="btn btn-sm btn-pastel-outline py-1 px-3"
+                    >
+                        <i class="bi bi-box-arrow-up-right"></i> Abrir en Maps
+                    </a>
+                </div>
+
+                <div class="ratio ratio-4x3 rounded-3 overflow-hidden border mb-3" style="border-color: var(--border-pastel) !important;">
+                    <iframe
+                        id="cvac-map-iframe"
+                        src="https://www.google.com/maps?q=19.6920354,-99.1664691&z=18&output=embed"
+                        title="Mapa de Estética Canina CVAC"
+                        loading="lazy"
+                        referrerpolicy="no-referrer-when-downgrade"
+                        allowfullscreen
+                    ></iframe>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button type="button" id="btn-copiar-direccion" class="btn btn-pastel-outline flex-fill">
+                        <i class="bi bi-clipboard"></i> Copiar solo dirección
+                    </button>
+                    <button type="button" id="btn-copiar-datos-cvac" class="btn btn-pink flex-fill">
+                        <i class="bi bi-clipboard-check"></i> Copiar datos completos
+                    </button>
+                </div>
+                <div id="copiar-feedback" class="small text-success fw-bold mt-2 d-none" role="status"></div>
+            </div>
+        </section>
+
+        <footer class="text-center text-muted small mt-4 pt-2 pb-5" style="opacity: 0.72; letter-spacing: 0.02em;">
             Estoy orgulloso de ti —ᛡϟϟ
         </footer>
 
@@ -302,6 +311,10 @@
         <button type="button" class="nav-tab-btn" data-target="view-mascotas">
             <i class="bi bi-hearts"></i>
             <span>Perritos</span>
+        </button>
+        <button type="button" class="nav-tab-btn" data-target="view-ubicacion">
+            <i class="bi bi-geo-alt-fill"></i>
+            <span>Ubicación</span>
         </button>
     </nav>
 
