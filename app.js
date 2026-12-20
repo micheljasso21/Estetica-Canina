@@ -1,6 +1,14 @@
 import { db } from './db.js';
 import { gcal } from './calendar.js';
 
+const CVAC_INFO = {
+    negocio: 'Estética Canina CVAC',
+    encargada: 'Karla Cervantes',
+    telefono: '5542785096',
+    direccion: 'Calle Orión, Mz. 7, Lt. 24, Casa 2, Fraccionamiento Galaxia Cuautitlán, Cuautitlán, Estado de México',
+    mapsUrl: 'https://maps.app.goo.gl/dGauptjSygtb5pU66'
+};
+
 function escapeHTML(str) {
     if (str === null || str === undefined) return '';
     return String(str)
@@ -19,7 +27,6 @@ function normalizeMexicoPhone(rawPhone) {
     const digits = String(rawPhone || '').replace(/\D/g, '');
     if (!digits) return '';
 
-    // Si trae prefijo de México (+521XXXXXXXXXX de 13 dígitos o +52XXXXXXXXXX de 12 dígitos), dejamos los 10 dígitos locales
     if (digits.length === 13 && digits.startsWith('521')) {
         return digits.slice(3);
     }
@@ -57,9 +64,22 @@ function getTodayISO() {
 
 function formatFechaBonita(fechaISO) {
     if (!fechaISO) return '';
-    const [y, m, d] = fechaISO.split('-');
-    const meses = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
-    return `${d} ${meses[Number(m) - 1]} ${y}`;
+    const parts = String(fechaISO).split('-');
+    if (parts.length !== 3) return String(fechaISO);
+    const y = Number(parts[0]);
+    const m = Number(parts[1]);
+    const d = Number(parts[2]);
+    if (!y || !m || !d) return String(fechaISO);
+
+    const dias = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+    const meses = [
+        'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
+        'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'
+    ];
+    const dateObj = new Date(y, m - 1, d);
+    const diaSemana = dias[dateObj.getDay()] || '';
+    const nombreMes = meses[m - 1] || '';
+    return `${diaSemana} ${d} de ${nombreMes}`;
 }
 
 function renderBehaviorBadge(score) {
@@ -81,6 +101,7 @@ document.addEventListener('DOMContentLoaded', () => {
     initNavigation();
     initGoogleCalendarButton();
     initAgendaControls();
+    initLocationCopyButtons();
     initCitaForm();
     initMascotaForm();
     initContactPicker();
@@ -122,6 +143,68 @@ function initNavigation() {
             }
             switchView(target);
         });
+    });
+}
+
+async function copyToClipboard(text) {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        return;
+    }
+    const helper = document.createElement('textarea');
+    helper.value = text;
+    helper.setAttribute('readonly', '');
+    helper.style.position = 'fixed';
+    helper.style.opacity = '0';
+    document.body.appendChild(helper);
+    helper.select();
+    document.execCommand('copy');
+    document.body.removeChild(helper);
+}
+
+function initLocationCopyButtons() {
+    const btnDireccion = document.getElementById('btn-copiar-direccion');
+    const btnDatos = document.getElementById('btn-copiar-datos-cvac');
+    const feedback = document.getElementById('copiar-feedback');
+
+    let timer = null;
+    const showFeedback = (msg) => {
+        if (!feedback) return;
+        feedback.textContent = msg;
+        feedback.classList.remove('d-none');
+        if (timer) clearTimeout(timer);
+        timer = setTimeout(() => {
+            feedback.classList.add('d-none');
+        }, 2500);
+    };
+
+    btnDireccion?.addEventListener('click', async () => {
+        const payload = `${CVAC_INFO.direccion}\n${CVAC_INFO.mapsUrl}`;
+        try {
+            await copyToClipboard(payload);
+            showFeedback('Dirección y enlace de Maps copiados.');
+        } catch (err) {
+            console.warn('No se pudo copiar:', err);
+            showFeedback('No se pudo copiar automáticamente.');
+        }
+    });
+
+    btnDatos?.addEventListener('click', async () => {
+        const payload = [
+            CVAC_INFO.negocio,
+            `Atiende: ${CVAC_INFO.encargada}`,
+            `Teléfono: ${CVAC_INFO.telefono}`,
+            `Dirección: ${CVAC_INFO.direccion}`,
+            `Maps: ${CVAC_INFO.mapsUrl}`
+        ].join('\n');
+
+        try {
+            await copyToClipboard(payload);
+            showFeedback('Datos completos de CVAC copiados.');
+        } catch (err) {
+            console.warn('No se pudo copiar:', err);
+            showFeedback('No se pudo copiar automáticamente.');
+        }
     });
 }
 
@@ -242,10 +325,11 @@ function renderAgenda() {
             const dueno = mascota ? escapeHTML(mascota.nombre_dueno) : '';
             const telefono = mascota ? escapeHTML(mascota.telefono_dueno) : '';
             const horaCorta = escapeHTML(cita.hora.slice(0, 5));
+            const fechaEtiqueta = escapeHTML(formatFechaBonita(cita.fecha));
             const waUrl = mascota
                 ? buildWhatsAppUrl(
                       mascota.telefono_dueno,
-                      `Hola ${mascota.nombre_dueno}, te recordamos la cita de ${mascota.nombre_perro} en PinkPaws el ${formatFechaBonita(cita.fecha)} a las ${horaCorta} hrs 🐾✨`
+                      `Hola ${mascota.nombre_dueno}, te recordamos la cita de ${mascota.nombre_perro} en ${CVAC_INFO.negocio} el ${formatFechaBonita(cita.fecha)} a las ${horaCorta} hrs 🐾✨`
                   )
                 : '';
 
@@ -263,9 +347,9 @@ function renderAgenda() {
             return `
             <article class="pastel-card ${cardClass}" data-cita-id="${escapeHTML(cita.id)}">
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                    <div>
+                    <div class="d-flex align-items-center flex-wrap gap-1">
                         <span class="time-badge">🕒 ${horaCorta}</span>
-                        ${verTodas ? `<span class="badge text-bg-light border ms-1">${formatFechaBonita(cita.fecha)}</span>` : ''}
+                        ${fechaEtiqueta ? `<span class="badge rounded-pill text-bg-light border px-2 py-1 text-capitalize">${fechaEtiqueta}</span>` : ''}
                     </div>
                     <div class="d-flex align-items-center gap-1 flex-wrap justify-content-end">
                         ${calIcon}
@@ -432,324 +516,4 @@ function initCitaForm() {
             id: existingId || generateUUID(),
             mascota_id: mascotaId,
             fecha,
-            hora: hora.length === 5 ? `${hora}:00` : hora,
-            duracion_min: duracionMin,
-            servicio,
-            observaciones,
-            google_event_id: existingGoogleId,
-            estado
-        };
-
-        if (gcal.isConnected()) {
-            const mascota = db.getMascotaById(mascotaId);
-            citaObj.google_event_id = await gcal.syncCitaEvent(citaObj, mascota);
-        }
-
-        await db.upsertCita(citaObj);
-
-        document.getElementById('filtro-fecha').value = fecha;
-        document.getElementById('toggle-ver-todas').checked = false;
-
-        resetFormCita();
-        switchView('view-agenda');
-    });
-}
-
-function resetFormCita() {
-    document.getElementById('form-cita').reset();
-    document.getElementById('cita-id').value = '';
-    document.getElementById('cita-google-event-id').value = '';
-    document.getElementById('cita-fecha').value = getTodayISO();
-    document.getElementById('cita-hora').value = '10:00';
-    document.getElementById('cita-duracion').value = '60';
-    document.getElementById('cita-estado').value = 'Pendiente';
-    document.getElementById('titulo-form-cita').innerHTML =
-        '<i class="bi bi-calendar-plus"></i> Agendar Nueva Cita';
-    document.getElementById('btn-cancelar-edicion-cita').classList.add('d-none');
-    document.getElementById('preview-mascota-cita').classList.add('d-none');
-}
-
-function renderSelectMascotas(selectedId = null) {
-    const select = document.getElementById('cita-mascota');
-    const currentVal = selectedId || select.value;
-    const mascotas = db.getMascotas();
-
-    select.innerHTML =
-        '<option value="">-- Elige un perrito --</option>' +
-        mascotas
-            .map(
-                (m) =>
-                    `<option value="${escapeHTML(m.id)}">🐶 ${escapeHTML(m.nombre_perro)} (${escapeHTML(m.nombre_dueno)} - ${escapeHTML(m.raza)})</option>`
-            )
-            .join('');
-
-    if (currentVal && mascotas.some((m) => m.id === currentVal)) {
-        select.value = currentVal;
-    }
-    updatePreviewMascotaEnCita();
-}
-
-function updatePreviewMascotaEnCita() {
-    const select = document.getElementById('cita-mascota');
-    const preview = document.getElementById('preview-mascota-cita');
-    const mascota = db.getMascotaById(select.value);
-
-    if (!mascota) {
-        preview.classList.add('d-none');
-        return;
-    }
-
-    preview.classList.remove('d-none');
-    preview.innerHTML = `
-        <div class="d-flex justify-content-between align-items-center">
-            <span><strong>Dueño:</strong> ${escapeHTML(mascota.nombre_dueno)} (${escapeHTML(mascota.telefono_dueno)})</span>
-            ${renderBehaviorBadge(mascota.comportamiento)}
-        </div>
-        ${
-            mascota.observaciones_perro
-                ? `<div class="mt-1 text-danger"><strong>⚠️ Ojo:</strong> ${escapeHTML(mascota.observaciones_perro)}</div>`
-                : ''
-        }
-    `;
-}
-
-function initContactPicker() {
-    const btn = document.getElementById('btn-elegir-contacto');
-    if (!btn) return;
-
-    const isSupported = 'contacts' in navigator && 'ContactsManager' in window;
-    if (!isSupported) return;
-
-    btn.classList.remove('d-none');
-
-    btn.addEventListener('click', async () => {
-        try {
-            const contacts = await navigator.contacts.select(['name', 'tel'], {
-                multiple: false
-            });
-
-            if (!contacts || contacts.length === 0) return;
-
-            const contact = contacts[0];
-            const rawName = Array.isArray(contact.name) ? contact.name[0] : '';
-            const rawTel = Array.isArray(contact.tel) ? contact.tel[0] : '';
-
-            const cleanName = normalizeText(rawName);
-            const cleanTel = normalizeMexicoPhone(rawTel);
-
-            if (cleanName) {
-                document.getElementById('dueno-nombre').value = cleanName;
-            }
-            if (cleanTel) {
-                document.getElementById('dueno-telefono').value = cleanTel;
-            }
-        } catch (err) {
-            if (err?.name !== 'AbortError') {
-                console.warn('No se pudo leer el contacto:', err);
-            }
-        }
-    });
-}
-
-function initMascotaForm() {
-    const modalEl = document.getElementById('modalMascota');
-    modalMascotaInstance = new bootstrap.Modal(modalEl);
-
-    document.getElementById('btn-abrir-modal-mascota').addEventListener('click', () => {
-        returnToCitaAfterMascota = false;
-        openModalMascota(null);
-    });
-
-    document.getElementById('buscador-mascotas').addEventListener('input', () => {
-        renderMascotas();
-    });
-
-    document.querySelectorAll('#rating-selector .rating-btn').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            setBehaviorScore(Number(btn.dataset.score));
-        });
-    });
-
-    document.getElementById('form-mascota').addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        const nombrePerro = normalizeText(document.getElementById('mascota-nombre').value);
-        const raza = normalizeText(document.getElementById('mascota-raza').value) || 'Mestizo';
-        const tamano = document.getElementById('mascota-tamano').value;
-        const comportamiento = Number(document.getElementById('mascota-comportamiento').value);
-        const observacionesPerro = normalizeText(document.getElementById('mascota-observaciones').value);
-        const nombreDueno = normalizeText(document.getElementById('dueno-nombre').value);
-        const telefonoDueno = normalizeMexicoPhone(document.getElementById('dueno-telefono').value);
-
-        if (!nombrePerro || !nombreDueno) {
-            alert('Por favor ingresa al menos el nombre del perrito y el nombre del dueño.');
-            return;
-        }
-
-        const existingId = document.getElementById('mascota-id').value;
-        const mascotaObj = {
-            id: existingId || generateUUID(),
-            nombre_perro: nombrePerro,
-            raza,
-            tamano,
-            comportamiento: Number.isFinite(comportamiento) ? comportamiento : 5,
-            observaciones_perro: observacionesPerro,
-            nombre_dueno: nombreDueno,
-            telefono_dueno: telefonoDueno
-        };
-
-        const saved = await db.upsertMascota(mascotaObj);
-        modalMascotaInstance.hide();
-
-        if (returnToCitaAfterMascota) {
-            returnToCitaAfterMascota = false;
-            renderSelectMascotas(saved.id);
-        }
-    });
-}
-
-function setBehaviorScore(score) {
-    document.getElementById('mascota-comportamiento').value = String(score);
-    document.querySelectorAll('#rating-selector .rating-btn').forEach((btn) => {
-        btn.classList.toggle('active', Number(btn.dataset.score) === score);
-    });
-}
-
-function openModalMascota(mascotaId = null) {
-    const form = document.getElementById('form-mascota');
-    form.reset();
-
-    if (mascotaId) {
-        const m = db.getMascotaById(mascotaId);
-        if (!m) return;
-        document.getElementById('titulo-modal-mascota').textContent = '✏️ Editar Perrito y Dueño';
-        document.getElementById('mascota-id').value = m.id;
-        document.getElementById('mascota-nombre').value = m.nombre_perro;
-        document.getElementById('mascota-raza').value = m.raza;
-        document.getElementById('mascota-tamano').value = m.tamano;
-        setBehaviorScore(Number(m.comportamiento ?? 5));
-        document.getElementById('mascota-observaciones').value = m.observaciones_perro || '';
-        document.getElementById('dueno-nombre').value = m.nombre_dueno;
-        document.getElementById('dueno-telefono').value = m.telefono_dueno || '';
-    } else {
-        document.getElementById('titulo-modal-mascota').textContent = '🐶 Registrar Perrito y Dueño';
-        document.getElementById('mascota-id').value = '';
-        document.getElementById('mascota-tamano').value = 'Mediano';
-        setBehaviorScore(5);
-    }
-
-    modalMascotaInstance.show();
-}
-
-function renderMascotas() {
-    const container = document.getElementById('lista-mascotas');
-    const query = normalizeText(document.getElementById('buscador-mascotas').value).toLowerCase();
-
-    let mascotas = db.getMascotas();
-    if (query) {
-        mascotas = mascotas.filter(
-            (m) =>
-                m.nombre_perro.toLowerCase().includes(query) ||
-                m.raza.toLowerCase().includes(query) ||
-                m.nombre_dueno.toLowerCase().includes(query) ||
-                m.telefono_dueno.toLowerCase().includes(query)
-        );
-    }
-
-    if (mascotas.length === 0) {
-        container.innerHTML = `
-            <div class="pastel-card text-center py-5">
-                <div style="font-size: 2.5rem;">🐩</div>
-                <h3 class="h6 fw-bold mt-2">No se encontraron perritos</h3>
-                <p class="text-muted small mb-0">Agrega tu primer cliente tocando el botón rosado "Agregar".</p>
-            </div>
-        `;
-        return;
-    }
-
-    container.innerHTML = mascotas
-        .map((m) => {
-            const waUrl = buildWhatsAppUrl(m.telefono_dueno);
-            return `
-            <article class="pastel-card">
-                <div class="d-flex justify-content-between align-items-start gap-2">
-                    <div>
-                        <h3 class="h5 fw-bold mb-1" style="color: #AD1457;">
-                            🐶 ${escapeHTML(m.nombre_perro)}
-                        </h3>
-                        <span class="badge rounded-pill text-bg-light border">
-                            ${escapeHTML(m.raza)} · Tamaño ${escapeHTML(m.tamano)}
-                        </span>
-                    </div>
-                    <div>
-                        ${renderBehaviorBadge(m.comportamiento)}
-                    </div>
-                </div>
-
-                <div class="mt-2 small">
-                    <div><strong>👤 Dueño/a:</strong> ${escapeHTML(m.nombre_dueno)}</div>
-                    <div>
-                        <strong>📞 Teléfono:</strong> ${escapeHTML(m.telefono_dueno || 'Sin teléfono')}
-                        ${
-                            waUrl
-                                ? `<a href="${waUrl}" target="_blank" rel="noopener" class="ms-2 text-success fw-bold text-decoration-none">
-                                    <i class="bi bi-whatsapp"></i> WhatsApp
-                                   </a>`
-                                : ''
-                        }
-                    </div>
-                </div>
-
-                ${
-                    m.observaciones_perro
-                        ? `<div class="obs-box"><strong>⚠️ Observaciones:</strong> ${escapeHTML(m.observaciones_perro)}</div>`
-                        : ''
-                }
-
-                <div class="d-flex justify-content-between align-items-center mt-3 pt-2 border-top" style="border-color: var(--border-pastel) !important;">
-                    <button type="button" class="btn btn-sm btn-pink px-3 btn-agendar-a-mascota" data-id="${escapeHTML(m.id)}">
-                        <i class="bi bi-calendar-plus"></i> Agendar Cita
-                    </button>
-
-                    <div class="d-flex gap-2">
-                        <button type="button" class="btn btn-sm btn-pastel-outline py-1 px-3 btn-editar-mascota" data-id="${escapeHTML(m.id)}">
-                            <i class="bi bi-pencil"></i> Editar
-                        </button>
-                        <button type="button" class="btn btn-sm btn-outline-danger rounded-pill px-3 btn-borrar-mascota" data-id="${escapeHTML(m.id)}">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    </div>
-                </div>
-            </article>
-            `;
-        })
-        .join('');
-
-    container.querySelectorAll('.btn-agendar-a-mascota').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            resetFormCita();
-            renderSelectMascotas(btn.dataset.id);
-            switchView('view-nueva-cita');
-        });
-    });
-
-    container.querySelectorAll('.btn-editar-mascota').forEach((btn) => {
-        btn.addEventListener('click', () => openModalMascota(btn.dataset.id));
-    });
-
-    container.querySelectorAll('.btn-borrar-mascota').forEach((btn) => {
-        btn.addEventListener('click', () => handleBorrarMascota(btn.dataset.id));
-    });
-}
-
-async function handleBorrarMascota(id) {
-    const mascota = db.getMascotaById(id);
-    if (!mascota) return;
-
-    const confirmMsg = `¿Segura que deseas eliminar a "${mascota.nombre_perro}"? También se borrarán todas sus citas registradas.`;
-    if (!window.confirm(confirmMsg)) {
-        return;
-    }
-
-    await db.deleteMascota(id);
-}
+            hora: hora.length === 5 ? `${hora}:00` : h
